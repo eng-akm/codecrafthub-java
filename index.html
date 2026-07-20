@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CodeCraftHub</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Arial, sans-serif; background: #f7f7fb; color: #1f2937; }
+    header { padding: 42px 20px; text-align: center; color: white; background: linear-gradient(135deg,#8b5cf6,#6d28d9); }
+    header h1 { margin: 0 0 10px; }
+    main { width: min(1100px, 92%); margin: 30px auto; }
+    section { background: white; padding: 26px; margin-bottom: 26px; border: 1px solid #e5e7eb; border-radius: 14px; box-shadow: 0 4px 14px #0000000d; }
+    label { display: block; margin: 14px 0 7px; font-weight: bold; }
+    input, textarea, select { width: 100%; padding: 12px; border: 1px solid #d1d5db; border-radius: 8px; font: inherit; }
+    textarea { min-height: 90px; resize: vertical; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    button { border: 0; border-radius: 8px; padding: 11px 18px; font-weight: bold; cursor: pointer; }
+    .primary { background: #8b5cf6; color: white; }
+    .secondary { background: #e5e7eb; color: #374151; }
+    .edit { background: #f59e0b; color: white; }
+    .delete { background: #ef4444; color: white; }
+    .actions { display: flex; gap: 10px; margin-top: 18px; }
+    #message { display: none; padding: 12px; border-radius: 8px; margin-bottom: 18px; }
+    #message.success { display: block; background: #dcfce7; color: #166534; }
+    #message.error { display: block; background: #fee2e2; color: #991b1b; }
+    #loading { display: none; text-align: center; padding: 20px; color: #6d28d9; font-weight: bold; }
+    .course { border: 1px solid #e5e7eb; border-left: 5px solid #8b5cf6; border-radius: 10px; padding: 18px; margin-top: 14px; }
+    .course h3 { margin: 0 0 8px; }
+    .meta { color: #6b7280; font-size: 14px; }
+    .badge { display: inline-block; background: #ede9fe; color: #6d28d9; padding: 5px 9px; border-radius: 999px; font-weight: bold; }
+    .empty { color: #6b7280; text-align: center; padding: 24px; }
+    @media (max-width: 650px) { .row { grid-template-columns: 1fr; } .actions { flex-wrap: wrap; } header h1 { font-size: 26px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>CodeCraftHub: Your Learning Management Platform</h1>
+    <p>Plan, track, and complete your learning journey</p>
+  </header>
+  <main>
+    <div id="message"></div>
+    <section>
+      <h2 id="formTitle">Add New Course</h2>
+      <form id="courseForm">
+        <input type="hidden" id="courseId">
+        <label for="name">Course Name</label>
+        <input id="name" required>
+        <label for="description">Description</label>
+        <textarea id="description" required></textarea>
+        <div class="row">
+          <div><label for="targetDate">Target Date</label><input id="targetDate" type="date" required></div>
+          <div><label for="status">Status</label><select id="status" required><option value="">Select status...</option><option>Not Started</option><option>In Progress</option><option>Completed</option></select></div>
+        </div>
+        <div class="actions"><button class="primary" id="submitButton" type="submit">Add Course</button><button class="secondary" type="button" id="clearButton">Clear</button></div>
+      </form>
+    </section>
+    <section>
+      <h2>Your Courses</h2>
+      <div id="loading">Loading courses...</div>
+      <div id="courses"></div>
+    </section>
+  </main>
+  <script>
+    const API_URL = 'http://localhost:8080/api/courses';
+    const form = document.getElementById('courseForm');
+    const coursesElement = document.getElementById('courses');
+    const messageElement = document.getElementById('message');
+    const loadingElement = document.getElementById('loading');
+
+    function showMessage(text, type) {
+      messageElement.textContent = text;
+      messageElement.className = type;
+      setTimeout(() => { messageElement.className = ''; }, 3500);
+    }
+
+    function resetForm() {
+      form.reset();
+      document.getElementById('courseId').value = '';
+      document.getElementById('formTitle').textContent = 'Add New Course';
+      document.getElementById('submitButton').textContent = 'Add Course';
+    }
+
+    async function apiRequest(url, options = {}) {
+      const response = await fetch(url, options);
+      const data = await response.json();
+      if (!response.ok || data.success === false) throw new Error(data.error || 'Request failed');
+      return data;
+    }
+
+    async function loadCourses() {
+      loadingElement.style.display = 'block';
+      try {
+        const data = await apiRequest(API_URL);
+        renderCourses(data.courses || []);
+      } catch (error) {
+        coursesElement.innerHTML = '<p class="empty">Could not connect to the API. Make sure Java is running on port 8080.</p>';
+        showMessage(error.message, 'error');
+      } finally { loadingElement.style.display = 'none'; }
+    }
+
+    function renderCourses(courses) {
+      if (!courses.length) { coursesElement.innerHTML = '<p class="empty">No courses yet. Add your first course above.</p>'; return; }
+      coursesElement.innerHTML = courses.map(course => `
+        <article class="course">
+          <h3>${escapeHtml(course.name)}</h3>
+          <p>${escapeHtml(course.description)}</p>
+          <p class="meta">Target: ${escapeHtml(course.target_date)} &nbsp; <span class="badge">${escapeHtml(course.status)}</span></p>
+          <p class="meta">Created: ${escapeHtml(course.created_at || '')}</p>
+          <div class="actions">
+            <button class="edit" type="button" onclick='editCourse(${JSON.stringify(course)})'>Edit</button>
+            <button class="delete" type="button" onclick="deleteCourse(${course.id})">Remove</button>
+          </div>
+        </article>`).join('');
+    }
+
+    function escapeHtml(value) {
+      const div = document.createElement('div');
+      div.textContent = value == null ? '' : String(value);
+      return div.innerHTML;
+    }
+
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      const id = document.getElementById('courseId').value;
+      const body = {
+        name: document.getElementById('name').value.trim(),
+        description: document.getElementById('description').value.trim(),
+        target_date: document.getElementById('targetDate').value,
+        status: document.getElementById('status').value
+      };
+      try {
+        await apiRequest(id ? `${API_URL}/${id}` : API_URL, {
+          method: id ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        showMessage(id ? 'Course updated successfully.' : 'Course added successfully.', 'success');
+        resetForm();
+        await loadCourses();
+      } catch (error) { showMessage(error.message, 'error'); }
+    });
+
+    window.editCourse = course => {
+      document.getElementById('courseId').value = course.id;
+      document.getElementById('name').value = course.name;
+      document.getElementById('description').value = course.description;
+      document.getElementById('targetDate').value = course.target_date;
+      document.getElementById('status').value = course.status;
+      document.getElementById('formTitle').textContent = 'Edit Course';
+      document.getElementById('submitButton').textContent = 'Save Changes';
+      window.scrollTo({ top: 250, behavior: 'smooth' });
+    };
+
+    window.deleteCourse = async id => {
+      if (!confirm('Remove this course?')) return;
+      try {
+        await apiRequest(`${API_URL}/${id}`, { method: 'DELETE' });
+        showMessage('Course removed successfully.', 'success');
+        await loadCourses();
+      } catch (error) { showMessage(error.message, 'error'); }
+    };
+
+    document.getElementById('clearButton').addEventListener('click', resetForm);
+    loadCourses();
+  </script>
+</body>
+</html>

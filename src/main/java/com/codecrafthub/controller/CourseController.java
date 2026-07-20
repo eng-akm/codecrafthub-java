@@ -6,7 +6,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
+import org.springframework.web.bind.annotation.CrossOrigin;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
@@ -15,6 +15,7 @@ import java.util.*;
  * CourseController - REST API Controller
  * Handles HTTP requests for course management
  */
+@CrossOrigin(origins = "*")
 @RestController
 @RequestMapping("")
 public class CourseController {
